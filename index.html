@@ -333,7 +333,7 @@ function allScores(){
 function rankAmong(ts){
   const all=allScores();const mine=ts[0]+ts[1]+ts[2];const n=all.length;
   let less=0,eq=0;for(const v of all){if(v<mine)less++;else if(v===mine)eq++;}
-  return{n,pct:n?((less+eq/2)/n*100):50,lessPct:n?Math.round(less/n*100):0,eqPct:n?Math.round(eq/n*100):0};
+  return{n,pct:n?((less+eq/2)/n*100):50,lessPct:n?Math.floor(less/n*100):0,eqPct:n?Math.round(eq/n*100):0,top:n>1&&less+eq===n,bottom:less===0};
 }
 
 // ---- win
@@ -359,13 +359,13 @@ function win(){
   const cheers=['Congratulations!','Well done!','Terrific job!','Nicely done!','Brilliant!','Splendid work!','Bravo!','Superb!','Excellent!','Marvellous!'];
   $('winTitle').textContent=retryMode?'Another solution!':cheers[Math.floor(Math.random()*cheers.length)];
   const secs=elapsed/1000;
-  $('praise').textContent=secs<10?'Lightning fast':secs<30?'Quick off the mark':secs<60?'Impressive!':secs<120?'Not too shabby':'Could be speedier';
+  $('praise').textContent=secs<20?'Lightning fast':secs<40?'Quick off the mark':secs<60?'Impressive!':secs<120?'Not too shabby':'Could be speedier';
   $('winTime').textContent=fmt(elapsed);
   $('winSub').textContent='You solved No. '+issueNo+' from \u201c'+puzzle.phrase+'\u201d.';
   $('winWords').innerHTML=words.map((w,k)=>'<div class="wline"><b>'+w.toUpperCase()+'</b><span class="chip t'+ts[k]+'">'+TIERNAME[ts[k]]+'</span></div>').join('');
   $('verdict').textContent=verdict;
   const pct=rk.pct;
-  $('rankline').textContent=rk.n<=1?'This puzzle has just one valid answer in our dictionary.':(rk.lessPct===0?'As everyday as it gets among the '+rk.n.toLocaleString('en-GB')+' possible solutions.':'Rarer than '+rk.lessPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions.');
+  $('rankline').textContent=rk.n<=1?'This puzzle has just one valid answer in our dictionary.':(rk.top?'The rarest of the '+rk.n.toLocaleString('en-GB')+' possible solutions.':rk.bottom?'As everyday as it gets among the '+rk.n.toLocaleString('en-GB')+' possible solutions.':'Rarer than '+rk.lessPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions.');
   $('marker').style.left='0%';
   setTimeout(()=>{$('winModal').classList.add('open');setTimeout(()=>{$('marker').style.left=Math.max(3,Math.min(97,pct))+'%';},50);},1100);
   $('nextBtn').style.display='';
@@ -373,7 +373,7 @@ function win(){
 }
 $('shareBtn').addEventListener('click',()=>{
   const r=window.__result;const em={1:'\uD83D\uDFE9',2:'\uD83D\uDFE8',3:'\uD83D\uDFE5'};
-  const txt='Writer\u2019s Blocks No. '+issueNo+(r.time==null?'':'\n\u23F1 '+fmt(r.time))+'\n'+r.tiers.map(t=>em[t]).join('')+'\n'+(r.rank.lessPct===0?'Most everyday set possible':'Rarer than '+r.rank.lessPct+'% of possible solutions');
+  const txt='Writer\u2019s Blocks No. '+issueNo+(r.time==null?'':'\n\u23F1 '+fmt(r.time))+'\n'+r.tiers.map(t=>em[t]).join('')+'\n'+(r.rank.top?'Among the rarest possible sets':r.rank.bottom?'Most everyday set possible':'Rarer than '+r.rank.lessPct+'% of possible solutions');
   const done=()=>{$('shareMsg').textContent='Copied to clipboard.';};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>{$('shareMsg').textContent=txt;});
   else $('shareMsg').textContent=txt;
