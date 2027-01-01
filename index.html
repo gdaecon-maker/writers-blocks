@@ -81,6 +81,8 @@ h1{font-family:var(--serif);font-size:26px;line-height:1;margin:0;font-weight:70
 .sheet h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:20px 0 8px;font-weight:700}
 .sheet p,.sheet li{font-size:14px;line-height:1.45}
 .sheet ul{padding-left:18px;margin:6px 0}
+.timerow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px}
+.praise{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--muted);text-align:right}
 .big{font-family:var(--serif);font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
 .words{display:flex;flex-direction:column;gap:8px}
 .wline{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
@@ -134,7 +136,7 @@ h1{font-family:var(--serif);font-size:26px;line-height:1;margin:0;font-weight:70
 <div class="modal" id="winModal"><div class="sheet">
   <h2 id="winTitle">Congratulations!</h2>
   <p style="margin:0;color:var(--muted)" id="winSub">Solved</p>
-  <div class="big" id="winTime" style="margin-top:14px">0:00</div>
+  <div class="timerow" id="timeRow"><div class="big" id="winTime">0:00</div><span class="praise" id="praise"></span></div>
   <h3>Your words</h3>
   <div class="words" id="winWords"></div>
   <h3>How rare was your set?</h3>
@@ -353,14 +355,17 @@ function win(){
   else if(rk.pct<65)verdict='A touch unusual.';
   else if(rk.pct<85)verdict='Properly uncommon.';
   else verdict='Remarkably rare \u2013 show-off.';
-  $('winTime').style.display=retryMode?'none':'';
-  $('winTitle').textContent=retryMode?'Another solution!':'Congratulations!';
+  $('timeRow').style.display=retryMode?'none':'';
+  const cheers=['Congratulations!','Well done!','Terrific job!','Nicely done!','Brilliant!','Splendid work!','Bravo!','Superb!','Excellent!','Marvellous!'];
+  $('winTitle').textContent=retryMode?'Another solution!':cheers[Math.floor(Math.random()*cheers.length)];
+  const secs=elapsed/1000;
+  $('praise').textContent=secs<10?'Lightning fast':secs<30?'Quick off the mark':secs<60?'Impressive!':secs<120?'Not too shabby':'Could be speedier';
   $('winTime').textContent=fmt(elapsed);
   $('winSub').textContent='You solved No. '+issueNo+' from \u201c'+puzzle.phrase+'\u201d.';
   $('winWords').innerHTML=words.map((w,k)=>'<div class="wline"><b>'+w.toUpperCase()+'</b><span class="chip t'+ts[k]+'">'+TIERNAME[ts[k]]+'</span></div>').join('');
   $('verdict').textContent=verdict;
   const pct=rk.pct;
-  $('rankline').textContent=rk.n<=1?'This puzzle has just one valid answer in our dictionary.':(rk.lessPct===0?'As everyday as it gets \u2013 only '+rk.eqPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions are this common.':'Rarer than '+rk.lessPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions'+(rk.eqPct>0?' (and level with another '+rk.eqPct+'%).':'.'));
+  $('rankline').textContent=rk.n<=1?'This puzzle has just one valid answer in our dictionary.':(rk.lessPct===0?'As everyday as it gets among the '+rk.n.toLocaleString('en-GB')+' possible solutions.':'Rarer than '+rk.lessPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions.');
   $('marker').style.left='0%';
   setTimeout(()=>{$('winModal').classList.add('open');setTimeout(()=>{$('marker').style.left=Math.max(3,Math.min(97,pct))+'%';},50);},1100);
   $('nextBtn').style.display='';
