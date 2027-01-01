@@ -140,7 +140,8 @@ h1{font-family:var(--serif);font-size:26px;line-height:1;margin:0;font-weight:70
   <h3>How rare was your set?</h3>
   <p class="verdict" id="verdict"></p>
   <div class="meter"><i id="marker"></i></div>
-  <div class="mlab"><span>Everyday</span><span>Rare</span></div>
+  <div class="mlab"><span>Most common</span><span>Rarest</span></div>
+  <p id="rankline" style="font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.4"></p>
   <button class="btn ghost" id="retryBtn" style="width:100%;margin-top:18px;text-transform:none;letter-spacing:0;font-size:14px">Want to try and find a different solution?</button>
   <div class="btnrow"><button class="btn" id="shareBtn">Share result</button><button class="btn ghost" data-close>View board</button></div>
   <div class="btnrow" style="margin-top:10px"><button class="btn dark" id="nextBtn2">Next puzzle &rarr;</button></div>
@@ -314,6 +315,25 @@ function play(){
 }
 $('playBtn').addEventListener('click',play);
 
+// ---- rarity rank among every possible solution
+let solScores=null;
+function allScores(){
+  if(solScores)return solScores;
+  const cnt={};for(const ch of HIDDEN)cnt[ch]=(cnt[ch]||0)+1;
+  const fits=(w,c)=>{const d={};for(const ch of w){d[ch]=(d[ch]||0)+1;if(d[ch]>(c[ch]||0))return false;}return true;};
+  const sub=(w,c)=>{const n=Object.assign({},c);for(const ch of w)n[ch]--;return n;};
+  const out=[];
+  for(const a in DICT[3]){if(HIDDEN.includes(a)||!fits(a,cnt))continue;const c1=sub(a,cnt);
+    for(const b in DICT[4]){if(HIDDEN.includes(b)||!fits(b,c1))continue;const c2=sub(b,c1);
+      for(const d in DICT[5]){if(HIDDEN.includes(d)||!fits(d,c2))continue;out.push(DICT[3][a]+DICT[4][b]+DICT[5][d]);}}}
+  return solScores=out;
+}
+function rankAmong(ts){
+  const all=allScores();const mine=ts[0]+ts[1]+ts[2];const n=all.length;
+  let less=0,eq=0;for(const v of all){if(v<mine)less++;else if(v===mine)eq++;}
+  return{n,pct:n?((less+eq/2)/n*100):50,lessPct:n?Math.round(less/n*100):0,eqPct:n?Math.round(eq/n*100):0};
+}
+
 // ---- win
 function win(){
   const words=ROWS.map((_,r)=>rowWord(r));
@@ -325,11 +345,13 @@ function win(){
   selected=-1;tiles.forEach((t,i)=>{t.classList.remove('sel');t.style.setProperty('--d',(i*0.05)+'s');t.classList.add('win');t.style.cursor='default';});
   const ts=words.map(w=>DICT[w.length][w]);
   const mean=ts.reduce((a,b)=>a+b,0)/3;
+  const rk=rankAmong(ts);
   let verdict;
-  if(mean<1.2)verdict='Everyday words \u2013 the safe choice.';
-  else if(mean<1.6)verdict='Mostly common words.';
-  else if(mean<2.0)verdict='A touch unusual.';
-  else if(mean<2.5)verdict='Properly uncommon.';
+  if(rk.n<=1)verdict='The only solution \u2013 well found.';
+  else if(rk.pct<20)verdict='Everyday words \u2013 the safe choice.';
+  else if(rk.pct<45)verdict='Mostly common words.';
+  else if(rk.pct<65)verdict='A touch unusual.';
+  else if(rk.pct<85)verdict='Properly uncommon.';
   else verdict='Remarkably rare \u2013 show-off.';
   $('winTime').style.display=retryMode?'none':'';
   $('winTitle').textContent=retryMode?'Another solution!':'Congratulations!';
@@ -337,15 +359,16 @@ function win(){
   $('winSub').textContent='You solved No. '+issueNo+' from \u201c'+puzzle.phrase+'\u201d.';
   $('winWords').innerHTML=words.map((w,k)=>'<div class="wline"><b>'+w.toUpperCase()+'</b><span class="chip t'+ts[k]+'">'+TIERNAME[ts[k]]+'</span></div>').join('');
   $('verdict').textContent=verdict;
-  const pct=Math.round((mean-1)/2*100);
+  const pct=rk.pct;
+  $('rankline').textContent=rk.n<=1?'This puzzle has just one valid answer in our dictionary.':(rk.lessPct===0?'As everyday as it gets \u2013 only '+rk.eqPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions are this common.':'Rarer than '+rk.lessPct+'% of the '+rk.n.toLocaleString('en-GB')+' possible solutions'+(rk.eqPct>0?' (and level with another '+rk.eqPct+'%).':'.'));
   $('marker').style.left='0%';
   setTimeout(()=>{$('winModal').classList.add('open');setTimeout(()=>{$('marker').style.left=Math.max(3,Math.min(97,pct))+'%';},50);},1100);
   $('nextBtn').style.display='';
-  window.__result={words,time:retryMode?null:elapsed,tiers:ts,mean};
+  window.__result={words,time:retryMode?null:elapsed,tiers:ts,mean,rank:rk};
 }
 $('shareBtn').addEventListener('click',()=>{
   const r=window.__result;const em={1:'\uD83D\uDFE9',2:'\uD83D\uDFE8',3:'\uD83D\uDFE5'};
-  const txt='Writer\u2019s Blocks No. '+issueNo+(r.time==null?'':'\n\u23F1 '+fmt(r.time))+'\n'+r.tiers.map(t=>em[t]).join('');
+  const txt='Writer\u2019s Blocks No. '+issueNo+(r.time==null?'':'\n\u23F1 '+fmt(r.time))+'\n'+r.tiers.map(t=>em[t]).join('')+'\n'+(r.rank.lessPct===0?'Most everyday set possible':'Rarer than '+r.rank.lessPct+'% of possible solutions');
   const done=()=>{$('shareMsg').textContent='Copied to clipboard.';};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>{$('shareMsg').textContent=txt;});
   else $('shareMsg').textContent=txt;
@@ -365,7 +388,7 @@ $('retryBtn').addEventListener('click',retry);
 // ---- next puzzle
 function go(d){
   clearInterval(timerId);elapsed=0;$('timer').textContent='0:00';$('timer').style.visibility='';retryMode=false;found=new Set();
-  pIdx=(pIdx+d+N)%N;issueNo+=d;if(issueNo<1)issueNo=N;pick();
+  pIdx=(pIdx+d+N)%N;issueNo+=d;if(issueNo<1)issueNo=N;solScores=null;pick();
   loc=new Array(12).fill(-1);selected=-1;drag=null;active=false;solved=false;
   tiles.forEach((t,i)=>{
     const c=t.querySelector('.cube');c.style.transition='none';
